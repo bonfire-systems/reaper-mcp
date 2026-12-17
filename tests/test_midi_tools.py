@@ -190,9 +190,12 @@ def test_create_chord_progression_uses_the_tempo_of_the_marker_at_the_start(reap
     """set_tempo edits this marker and leaves reapy's Project.bpm where it was."""
     reaper.bpm = 120.0
     reaper.tempo_markers = [[0.0, 100.0, 4, 4]]
-    reaper.add_track("Keys")
+    track = reaper.add_track("Keys")
     result = call("create_chord_progression", track_index=0, chords="C,G", start_position=0.0)
     assert result["total_length"] == pytest.approx(4.8)
+    [item] = track.items
+    assert item.length == pytest.approx(4.8)
+    assert [n.start for n in item.notes] == pytest.approx([0.0] * 3 + [2.4] * 3)
 
 
 def test_create_chord_progression_python_default_is_four_beats(reaper):
@@ -283,6 +286,11 @@ def test_create_drum_pattern_bad_track(reaper, call):
 def test_create_drum_pattern_uses_the_tempo_of_the_marker_at_the_start(reaper, call):
     reaper.bpm = 120.0
     reaper.tempo_markers = [[0.0, 100.0, 4, 4]]
-    reaper.add_track("Drums")
+    track = reaper.add_track("Drums")
     result = call("create_drum_pattern", track_index=0, pattern="k...", start_position=0.0)
     assert result["total_length"] == pytest.approx(2.4)
+    [item] = track.items
+    assert item.length == pytest.approx(2.4)
+    [kick] = item.notes
+    assert kick.start == pytest.approx(0.0)
+    assert kick.end - kick.start == pytest.approx(0.3)
