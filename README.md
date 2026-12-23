@@ -88,6 +88,8 @@ reaper-mcp-server --debug  # with debug logging
 ### Rendering
 `render_project` `render_stems` `render_time_selection`
 
+Each render tool takes an optional `auto_close_dialog` (default `false`). When `true`, REAPER's render dialog closes by itself when the render finishes (action 42230, "File: Render project, using the most recent render settings, auto-close render dialog") instead of staying open (action 41824).
+
 ### Mastering
 `apply_mastering_chain` `apply_limiter` `normalize_project`
 

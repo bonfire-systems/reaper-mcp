@@ -24,6 +24,15 @@ BIT_DEPTH_CODES = {
     32: 4,
 }
 
+# REAPER main-section action IDs
+RENDER_MOST_RECENT = 41824             # File: Render project, using the most recent render settings
+RENDER_MOST_RECENT_AUTO_CLOSE = 42230  # ...same, auto-close render dialog
+
+
+def _render_command(auto_close_dialog: bool = False) -> int:
+    """Return the render action ID, optionally the variant that auto-closes the render dialog."""
+    return RENDER_MOST_RECENT_AUTO_CLOSE if auto_close_dialog else RENDER_MOST_RECENT
+
 
 def _set_render_settings(
     output_path: str,
@@ -44,7 +53,7 @@ def _set_render_settings(
     RPR.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", float(bounds), True)
 
 
-def render_to_temp_file(sample_rate: int = 48000) -> str:
+def render_to_temp_file(sample_rate: int = 48000, auto_close_dialog: bool = False) -> str:
     """
     Render the current project to a temporary WAV file and return its path.
     Used by analysis and mastering tools. Caller is responsible for deleting the file.
@@ -52,7 +61,7 @@ def render_to_temp_file(sample_rate: int = 48000) -> str:
     import tempfile
     tmp = tempfile.mktemp(suffix=".wav")
     _set_render_settings(tmp, "wav", sample_rate, 24, 2, bounds=0)
-    RPR.Main_OnCommand(41824, 0)
+    RPR.Main_OnCommand(_render_command(auto_close_dialog), 0)
     return tmp
 
 
@@ -65,6 +74,7 @@ def register_tools(mcp):
         sample_rate: int = 48000,
         bit_depth: int = 24,
         channels: int = 2,
+        auto_close_dialog: bool = False,
     ) -> dict:
         """
         Render the entire project to a file.
@@ -72,12 +82,13 @@ def register_tools(mcp):
         sample_rate: e.g. 44100, 48000, 96000.
         bit_depth: 16, 24, or 32 (WAV only; ignored for mp3/ogg/flac).
         channels: 1 (mono) or 2 (stereo).
+        auto_close_dialog: close REAPER's render dialog when the render finishes.
         """
         try:
             output_path = str(Path(output_path).expanduser().resolve())
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
             _set_render_settings(output_path, format, sample_rate, bit_depth, channels, bounds=0)
-            RPR.Main_OnCommand(41824, 0)  # File: Render project to disk (no dialog)
+            RPR.Main_OnCommand(_render_command(auto_close_dialog), 0)
             if not os.path.exists(output_path):
                 return {"success": False, "error": "Render command completed but output file not found"}
             return {
@@ -102,15 +113,19 @@ def register_tools(mcp):
         sample_rate: int = 48000,
         bit_depth: int = 24,
         channels: int = 2,
+        auto_close_dialog: bool = False,
     ) -> dict:
-        """Render a specific time range of the project to a file."""
+        """
+        Render a specific time range of the project to a file.
+        auto_close_dialog: close REAPER's render dialog when the render finishes.
+        """
         try:
             output_path = str(Path(output_path).expanduser().resolve())
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
             project = get_project()
             project.time_selection = (start, end)
             _set_render_settings(output_path, format, sample_rate, bit_depth, channels, bounds=1)
-            RPR.Main_OnCommand(41824, 0)
+            RPR.Main_OnCommand(_render_command(auto_close_dialog), 0)
             if not os.path.exists(output_path):
                 return {"success": False, "error": "Render completed but output file not found"}
             return {
@@ -131,11 +146,13 @@ def register_tools(mcp):
         format: str = "wav",
         sample_rate: int = 48000,
         bit_depth: int = 24,
+        auto_close_dialog: bool = False,
     ) -> dict:
         """
         Render each track as a separate stem file by soloing each track individually.
         track_indices: list of track indices, or null to render all tracks.
         Files are named after the track names in the output directory.
+        auto_close_dialog: close REAPER's render dialog after each stem finishes.
         """
         try:
             output_directory = str(Path(output_directory).expanduser().resolve())
@@ -154,7 +171,7 @@ def register_tools(mcp):
                 safe_name = "".join(c if c.isalnum() or c in " _-" else "_" for c in track_name)
                 stem_path = os.path.join(output_directory, f"{safe_name}.{format}")
                 _set_render_settings(stem_path, format, sample_rate, bit_depth, 2, bounds=0)
-                RPR.Main_OnCommand(41824, 0)
+                RPR.Main_OnCommand(_render_command(auto_close_dialog), 0)
                 rendered.append({
                     "track_index": idx,
                     "track_name": track_name,
